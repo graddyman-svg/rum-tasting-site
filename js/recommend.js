@@ -35,6 +35,49 @@ const FLAVOR_TAGS = [
 // Supabaseから取得した銘柄
 let allRums = [];
 
+// 現在表示しているおすすめ一覧のコピー用テキスト
+let copyText = '';
+let copyVersion = 0;
+
+function updateCopyResults(results) {
+  copyVersion++;
+  copyText = results.length
+    ? '【おすすめラム酒一覧】\n\n' + results.map(
+        (result, index) => `${index + 1}. ${result.rum.name}`
+      ).join('\n')
+    : '';
+
+  $('copy-actions').hidden = !copyText;
+  $('copy-button').disabled = !copyText;
+  $('copy-status').textContent = '';
+}
+
+// クリップボードへのコピー（HTTPS環境）
+$('copy-button').addEventListener('click', async () => {
+  if (!copyText) return;
+
+  const version = copyVersion;
+  const text = copyText;
+  $('copy-button').disabled = true;
+  $('copy-status').textContent = '';
+
+  try {
+    await navigator.clipboard.writeText(text);
+    if (version === copyVersion) {
+      $('copy-status').textContent = 'コピーしました。';
+    }
+  } catch (error) {
+    if (version === copyVersion) {
+      $('copy-status').textContent =
+        'コピーできませんでした。ブラウザの設定をご確認ください。';
+    }
+  } finally {
+    if (version === copyVersion) {
+      $('copy-button').disabled = !copyText;
+    }
+  }
+});
+
 
 // --------------------------------------------------
 // 2. 香りの選択肢を作成
@@ -444,6 +487,7 @@ function displayResults(results, requestedCount) {
   const status = $('result-status');
 
   container.replaceChildren();
+  updateCopyResults([]);
 
   if (results.length === 0) {
 
@@ -475,6 +519,8 @@ function displayResults(results, requestedCount) {
     );
 
   });
+
+  updateCopyResults(results);
 
 }
 
@@ -514,6 +560,9 @@ $('recommend-form').addEventListener(
 
     if (likedTags.length === 0) {
 
+      $('recommend-results').replaceChildren();
+      updateCopyResults([]);
+
       $('result-status').textContent =
         '好きな香りを1つ以上選択してください。';
 
@@ -532,7 +581,7 @@ $('recommend-form').addEventListener(
     displayResults(results, count);
 
     // 検索結果までスクロール
-    $('result-status').scrollIntoView({
+    $('result-status').closest('section').scrollIntoView({
       behavior: 'smooth',
       block: 'start'
     });
@@ -555,6 +604,7 @@ $('recommend-form').addEventListener(
       updateTagOptions();
 
       $('recommend-results').replaceChildren();
+      updateCopyResults([]);
 
       $('result-status').textContent =
         '好みの香りを選択して検索してください。';
